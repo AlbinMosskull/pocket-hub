@@ -1,0 +1,28 @@
+# Development: docker compose -f compose.dev.yaml up
+# Runs the server (tsx watch) and Vite with the repo mounted; open http://localhost:5173
+name: hub-dev
+services:
+  dev:
+    build: .devcontainer       # node:22 + Claude Code
+    user: node                 # uid 1000, same as the desktop user, so files stay yours
+    working_dir: /app
+    init: true
+    command: sh -c "npm install && npm run dev"
+    environment:
+      NODE_ENV: development
+      HOST: 127.0.0.1
+      PORT: 8787
+      DATA_DIR: /app/data/app
+      ALLOWED_USERS: ${DEV_USER:-dev@local}
+      DEV_USER: ${DEV_USER:-dev@local}
+      TZ: ${TZ:-UTC}
+      CLAUDE_CONFIG_DIR: /home/node/.claude   # keeps .claude.json in the volume too
+      DISABLE_AUTOUPDATER: 1   # global npm install isn't writable by node; rebuild to update
+    ports:
+      - "127.0.0.1:5173:5173"  # desktop only, not the home network
+    volumes:
+      - .:/app
+      - claude-config:/home/node/.claude   # Claude Code login + settings survive rebuilds
+
+volumes:
+  claude-config:

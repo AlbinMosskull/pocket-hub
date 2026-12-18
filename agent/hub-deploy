@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Deploys the live checkout (/app) to the running hub. Baked into the agent image, so the agent
+# decides when to deploy but can't skip the checks.
+#
+#   hub-deploy ["commit message"]   commit pending changes, check, build, restart, verify
+#   hub-deploy --undo               revert the last deploy's commits, then deploy that
+#
+# Checks (typecheck, unit and integration tests, build) run before anything live changes; if one
+# fails, nothing is deployed. If the restarted hub isn't healthy, the checkout is reset to the last
+# good deploy (the failed commits stay on branch failed-deploy) and that is restarted instead.
+set -euo pipefail
+cd /app
+
+exec 9>/tmp/hub-deploy.lock
+flock -n 9 || { echo "another deploy is running" >&2; exit 1; }
+
+DEPLOYS=.git/hub-deploys # one line per good deploy: "<time> <commit>"
+CONTROL=http://127.0.0.1:8789
+HUB=http://127.0.0.1:${PORT:-8787}
+LOG=/tmp/hub-deploy-step.log
+
+last_deploy() { [[ -f "$DEPLOYS" ]] && tail -n "${1:-1}" "$DEPLOYS" | head -n 1 | cut -d' ' -f2 || true; }
+dirty() { [[ -n "$(git status --porcelain)" ]]; }
+
+# Runs a step quietly; on failure shows the end of its output.
+step() {
+  local name=$1; shift
+  echo "== $name"
+  if ! "$@" >"$LOG" 2>&1; then
+    tail -n 80 "$LOG"
+    echo "!! $name failed"
+    return 1
+  fi
+}
+
+install_deps() {
+  local hash; hash=$(sha256sum package-lock.json | cut -d' ' -f1)
+  [[ -f node_modules/.lock-hash && "$(cat node_modules/.lock-hash)" == "$hash" ]] && return 0
+  step "npm install" npm install --include=dev --no-audit --no-fund && echo "$hash" >node_modules/.lock-hash
+}
+
+restart_hub() {
+  echo "== restart hub"
+  curl -sS --max-time 90 -X POST -o "$LOG" -w '%{http_code}' "$CONTROL/restart" | grep -q '^200$' \
+    || { cat "$LOG"; return 1; }
+  # The page itself, through auth, so a broken build or static serving shows up too.
+  local user=${ALLOWED_USERS%%,*}
+  curl -sS --max-time 10 -H "Tailscale-User-Login: $user" "$HUB/" | grep -q 'id="root"' \
+    || { echo "hub is up but / doesn't serve the app"; return 1; }
+}
+
+msg=${1:-}
+if [[ "$msg" == --undo ]]; then
+  ! dirty || { echo "uncommitted changes: commit or discard them before undoing" >&2; exit 1; }
+  prev=$(last_deploy 2) cur=$(last_deploy)
+  [[ -n "$prev" && "$prev" != "$cur" ]] || { echo "nothing to undo: need at least two deploys" >&2; exit 1; }
+  git revert --no-edit "$prev..$cur"
+  msg=""
+fi
+
+if dirty; then
+  [[ -n "$msg" ]] || { echo 'uncommitted changes: give a commit message, hub-deploy "what changed"' >&2; exit 1; }
+  git add -A
+  git commit -q -m "$msg"
+fi
+head=$(git rev-parse HEAD)
+good=$(last_deploy)
+echo "deploying $(git log -1 --format='%h %s')"
+
+# 1. Checks. Nothing live has changed yet.
+install_deps
+step typecheck npm run typecheck
+step "unit tests" npm test
+step "integration tests" npm run test:integration
+step build npx vite build --outDir dist.new --emptyOutDir
+
+# 2. Swap in the new frontend and restart the server.
+rm -rf web/dist.old
+[[ -d web/dist ]] && mv web/dist web/dist.old
+mv web/dist.new web/dist
+
+if restart_hub; then
+  echo "$(date -Is) $head" >>"$DEPLOYS"
+  echo "deployed $(git log -1 --format='%h %s')"
+  exit 0
+fi
+
+# 3. Unhealthy: go back to the last good deploy.
+if [[ -z "$good" ]]; then
+  echo "!! the hub is not healthy and there is no earlier deploy to go back to"
+  exit 1
+fi
+echo "!! the new version is not healthy: rolling back to $(git log -1 --format='%h %s' "$good")"
+git branch -f failed-deploy "$head"
+git reset -q --hard "$good"
+if [[ -d web/dist.old ]]; then rm -rf web/dist && mv web/dist.old web/dist; fi
+install_deps || true
+if restart_hub; then
+  echo "rolled back. The failed version is on branch failed-deploy (git diff $good failed-deploy)."
+else
+  echo "!! rollback is not healthy either. Hub output: curl -s $CONTROL/logs"
+fi
+exit 1

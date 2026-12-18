@@ -1,0 +1,26 @@
+// Reuses the dev service from compose.dev.yaml, so the editor and the dev server share one container.
+// Inside it, run `npm run dev` in a terminal and open http://localhost:5173.
+{
+  "name": "hub-dev",
+  "dockerComposeFile": "../compose.dev.yaml",
+  "service": "dev",
+  "workspaceFolder": "/app",
+  "remoteUser": "node",
+
+  // Keep the container alive on its own instead of running `npm run dev` as its main process,
+  // so a crash or a missing dependency doesn't take the container (and your editor session) down.
+  "overrideCommand": true,
+  "shutdownAction": "stopCompose",
+
+  "features": {
+    "ghcr.io/devcontainers/features/git:1": { "version": "os-provided" }
+  },
+
+  "postCreateCommand": "npm install",
+
+  // compose.dev.yaml already publishes 5173 on the desktop's localhost.
+  "portsAttributes": {
+    "5173": { "label": "Vite", "onAutoForward": "silent" },
+    "8787": { "label": "API (proxied by Vite)", "onAutoForward": "ignore" }
+  }
+}

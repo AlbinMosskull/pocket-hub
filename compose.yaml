@@ -1,0 +1,60 @@
+# Production: docker compose up -d --build
+services:
+  tailscale:
+    image: tailscale/tailscale:latest
+    hostname: hub                          # becomes hub.<tailnet>.ts.net
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_SERVE_CONFIG=/config/serve.json
+      - TS_USERSPACE=false
+    volumes:
+      - ./data/tailscale:/var/lib/tailscale
+      - ./deploy/serve.json:/config/serve.json:ro
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add: [net_admin]
+    restart: unless-stopped
+
+  app:
+    build: .                               # just the supervisor; the code is this checkout, mounted
+    network_mode: service:tailscale        # shares the tailscale container's network
+    init: true
+    environment:                           # listed explicitly: no TS_AUTHKEY or DEV_USER in here
+      - ALLOWED_USERS=${ALLOWED_USERS:?set ALLOWED_USERS in .env}
+      - TZ=${TZ:-UTC}
+      - HOST=127.0.0.1
+      - PORT=8787
+      - DATA_DIR=/data
+    volumes:
+      - .:/app:ro                          # this checkout; only the agent writes to it
+      - /dev/null:/app/.env:ro             # secrets and the tailnet identity stay out of reach
+      - type: tmpfs
+        target: /app/data/tailscale
+      - ./data/app:/data
+    depends_on: [tailscale]
+    restart: unless-stopped
+
+  agent:
+    build: agent
+    network_mode: service:tailscale        # Serve routes /agent here; reaches the app's supervisor on :8789
+    init: true
+    environment:
+      - ALLOWED_USERS=${ALLOWED_USERS:?set ALLOWED_USERS in .env}
+      - TZ=${TZ:-UTC}
+      - PORT=8787                          # the hub's port, for hub-deploy's health check
+    volumes:
+      - .:/app                             # edits, builds and deploys this checkout
+      - ./.git/hooks:/app/.git/hooks:ro    # git runs these on the host too, and they never show in a diff
+      - ./.git/config:/app/.git/config:ro  # same for config (core.hooksPath, filters, fsmonitor)
+      - /dev/null:/app/.env:ro             # secrets and the tailnet identity stay out of reach
+      - type: tmpfs
+        target: /app/data/tailscale
+      - ./data/app:/data                   # may read and change live data
+      - ./data/agent:/state                # chat history
+      - agent-claude:/home/node/.claude    # Claude Code login; survives rebuilds
+    depends_on: [tailscale]
+    restart: unless-stopped
+
+volumes:
+  agent-claude:

@@ -1,0 +1,5 @@
+/* Red page background while the hello app is open */
+body:has(main.hello) { --bg: #fee2e2; }
+@media (prefers-color-scheme: dark) {
+  body:has(main.hello) { --bg: #450a0a; }
+}
