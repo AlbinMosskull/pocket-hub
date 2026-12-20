@@ -207,6 +207,14 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/')
       return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' }).end(PAGE);
 
+    // Screenshots taken by hub-screenshot, shown in chat messages as ![](shots/<file>).
+    const shot = p.match(/^\/shots\/([\w-]+\.png)$/);
+    if (req.method === 'GET' && shot) {
+      const file = path.join(STATE, 'shots', shot[1]);
+      if (!fs.existsSync(file)) return json(res, 404, { error: 'not found' });
+      return res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, max-age=31536000, immutable' }).end(fs.readFileSync(file));
+    }
+
     if (req.method === 'GET' && p === '/api/chats')
       return json(res, 200, [...chats.values()].map(listItem).sort((a, b) => b.updated.localeCompare(a.updated)));
 

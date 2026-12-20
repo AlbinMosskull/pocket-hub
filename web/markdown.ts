@@ -1,4 +1,5 @@
-// Just enough Markdown for agent replies: code blocks, inline code, bold, links, paragraphs, lists.
+// Just enough Markdown for agent replies: code blocks, inline code, bold, links, paragraphs, lists,
+// and the agent's screenshots (![alt](shots/<file>.png), served by the agent at /agent/shots/).
 // Returns HTML with everything from the source escaped first, so it's safe for innerHTML.
 
 const esc = (s: string) =>
@@ -10,6 +11,10 @@ export function markdown(src: string): string {
   s = s
     .replace(/`([^`\n]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    .replace(
+      /!\[([^\]\n]*)\]\(shots\/([\w-]+\.png)\)/g,
+      '<a class="shot" href="/agent/shots/$2" target="_blank" rel="noopener"><img src="/agent/shots/$2" alt="$1" loading="lazy"></a>',
+    )
     .replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   s = s
     .split(/\n{2,}/)

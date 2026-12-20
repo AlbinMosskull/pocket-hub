@@ -19,3 +19,7 @@ through a self-hosted server. Tailscale provides the gateway between your server
 4. Open `https://hub.<your-tailnet>.ts.net` on your phone and add it to the home screen.
 
 To add or modify an app, ask the agent.
+
+## Feature requests
+
+Have a feature request for the base platform? [Open an issue](https://github.com/AlbinMosskull/pocket-hub/issues). I'll build it in my private repository and publish it here.

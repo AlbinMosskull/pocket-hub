@@ -10,7 +10,8 @@ It serves one installable web app (a PWA) that will host many small apps as modu
 - `npm test`: unit tests.
 - `npm run test:integration`: integration tests.
 - UI checks: the dev image has headless Chromium for `playwright`. Run `npm run dev` and drive
-  :5173 from a scratch script.
+  :5173 from a scratch script. In the agent container, `hub-screenshot /<path>` screenshots the live hub
+  at phone size (see `agent/hub-screenshot.mjs`).
 
 ## Layout
 - `server/`: core only (config, auth, db + migration runner, registry). No app-specific code; core never

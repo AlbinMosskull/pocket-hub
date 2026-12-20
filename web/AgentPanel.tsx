@@ -72,6 +72,14 @@ export function AgentPanel({ chatId, onActivity }: { chatId: string; onActivity?
     if (v) v.scrollTop = v.scrollHeight;
   }, [items, typing, busy]);
 
+  // Screenshots in replies load after they're rendered; keep the end of the chat in view.
+  useEffect(() => {
+    const v = view.current;
+    const down = () => v && (v.scrollTop = v.scrollHeight);
+    v?.addEventListener('load', down, true);
+    return () => v?.removeEventListener('load', down, true);
+  }, []);
+
   const send = async (ev: FormEvent) => {
     ev.preventDefault();
     const text = input.trim();

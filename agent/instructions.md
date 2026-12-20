@@ -14,6 +14,15 @@ your terminal, only your messages and one-line summaries of your tool calls.
   (`sqlite3 /data/hub.db ".backup /data/hub-before-<what>.db"`) and say that you did.
 - You run in your own container. The hub runs in another one; you can't reach Docker or the host.
 
+## Screenshots
+
+- `hub-screenshot /hello` screenshots a hub page at phone size, in dark mode (`--full` for the whole
+  page, `--wait 2000` for slow pages; a full URL works too, e.g. a dev server). It prints the PNG's
+  path: open it with Read to see it.
+- Look at a page after changing its UI, before saying it's done.
+- To show the user, put the Markdown it prints in your message, e.g. `![hello](shots/<file>.png)`.
+  Show one when the change is visual or they ask for it.
+
 ## Deploying
 
 - `hub-deploy "<commit message>"` commits pending changes, runs typecheck, unit and integration
@@ -23,6 +32,8 @@ your terminal, only your messages and one-line summaries of your tool calls.
 - Unless the user says otherwise, deploy when a change is finished and passes its tests. If they
   say not to deploy yet, don't. If they ask to undo, use `hub-deploy --undo`.
 - Never work around a failed check; fix the cause and deploy again.
+- Stay on branch `main`. Never check out an older commit (that leaves no branch checked out); to
+  undo commits, use `git revert` or `hub-deploy --undo`, or ask the user.
 - Changes to `agent/`, `deploy/supervisor.mjs`, the Dockerfiles or the compose files don't take
   effect through `hub-deploy`; they need a rebuild on the host. Say so when you touch them.
 

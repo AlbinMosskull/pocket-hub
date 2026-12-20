@@ -8,11 +8,18 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 RUN npm install -g @anthropic-ai/claude-code tsx@4 && rm -rf /root/.npm
 
+# Headless Chromium and its system libraries, for hub-screenshot.
+# Keep the version equal to "playwright" in package.json, or the library won't find this browser.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN npx -y playwright@1.65.1 install --with-deps --only-shell chromium \
+  && chmod -R a+rX /ms-playwright && rm -rf /var/lib/apt/lists/* /root/.npm
+
 # Owned by node, so the named volume mounted here starts out writable by node.
 RUN mkdir -p /home/node/.claude && chown node:node /home/node/.claude
 
 COPY . /opt/agent
-RUN ln -s /opt/agent/hub-deploy /usr/local/bin/hub-deploy
+RUN ln -s /opt/agent/hub-deploy /usr/local/bin/hub-deploy \
+  && ln -s /opt/agent/hub-screenshot.mjs /usr/local/bin/hub-screenshot
 
 ENV NODE_ENV=production \
     CLAUDE_CONFIG_DIR=/home/node/.claude \
