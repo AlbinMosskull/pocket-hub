@@ -6,6 +6,13 @@ The core motivation that underlies this project is that personal built software 
 and that as a user, you often want that software in your phone. This project enables this
 through a self-hosted server. Tailscale provides the gateway between your server and your phone.
 
+<p align="center">
+  <img src="docs/screenshots/home.jpg" width="200" alt="Home screen with the apps">
+  <img src="docs/screenshots/agent.jpg" width="200" alt="Asking the agent to build a new app">
+  <img src="docs/screenshots/take-it-easy.jpg" width="200" alt="The app the agent built: a board game score calculator">
+  <img src="docs/screenshots/food.jpg" width="200" alt="A meal planning app">
+</p>
+
 ## Tailscale
 1. In the admin console under **DNS**, turn on **MagicDNS** and **HTTPS Certificates**.
 2. Under **Settings → Keys**, generate an auth key (one-time use is fine).
